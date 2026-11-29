@@ -1,0 +1,26 @@
+# 构建产物
+/archive
+/dist/
+
+# 第三方二进制（由 scripts/fetch-duckdb.sh 获取）
+/third_party/duckdb/
+
+# 运行时数据
+/out/
+/out-*/
+/state/
+/state-*/
+/logs/
+/logs-*/
+/query/
+/test/query/
+*.tmp
+*.parquet.tmp
+
+# 编辑器
+.DS_Store
+.idea/
+.vscode/
+
+# 离线构建产物（make vendor 生成）
+/vendor/

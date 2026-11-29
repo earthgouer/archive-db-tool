@@ -1,0 +1,47 @@
+# M6 单账号模式：归档与清理共用同一个读写账号（require_readonly_archive=false）
+version: 1
+out_dir: ../out
+state_dir: ../state
+log_dir: ../logs
+timezone: Asia/Shanghai
+log_level: info
+batch_rows: 500
+
+throttle:
+  rows_per_sec: 50000
+
+purge:
+  enabled: true
+  require_readonly_archive: false
+  min_month_age: 2
+  max_verify_age: 168h
+  max_rows_per_run: 500000
+  batch_delete_rows: 500
+  batch_sleep_ms: 0
+  require_parquet_sha256: true
+  allow_force: true
+
+sources:
+  main:
+    type: mysql
+    host: 127.0.0.1
+    port: 3307
+    user: root
+    password: root
+    database: appdb
+    purge:
+      enabled: true          # 账号留空 = 复用上面的归档账号
+
+tables:
+  - name: orders_single
+    source: main
+    table: orders
+    partition:
+      by: month
+      time_column: created_at
+    cursor:
+      mode: keyset
+      key_columns: [id]
+    verify:
+      level: count_range
+    where: "id <= 500"       # 只动 500 行，避免影响其他用例

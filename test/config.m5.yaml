@@ -1,0 +1,51 @@
+# M5 调度器测试配置
+version: 1
+out_dir: ../out
+state_dir: ../state
+log_dir: ../logs
+timezone: Asia/Shanghai
+log_level: info
+batch_rows: 2000
+
+throttle:
+  rows_per_sec: 50000
+  mb_per_sec: 64
+
+scheduler:
+  enabled: true
+  timezone: Asia/Shanghai
+  misfire_policy: run_once
+  catch_up_window: 7d
+  on_overlap: skip
+  max_concurrent_jobs: 1
+  job_timeout: 10m
+  jobs:
+    - name: minute-export
+      schedule: "*/1 * * * *"
+      action: export
+      args:
+        month: prev
+        table: [orders]
+
+sources:
+  main:
+    type: mysql
+    host: 127.0.0.1
+    port: 3307
+    user: root
+    password: root
+    database: appdb
+    allow_full_scan: false
+
+tables:
+  - name: orders
+    source: main
+    table: orders
+    partition:
+      by: month
+      time_column: created_at
+    cursor:
+      mode: keyset
+      key_columns: [id]
+    verify:
+      level: count_range

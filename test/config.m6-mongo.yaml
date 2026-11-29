@@ -1,0 +1,55 @@
+# M6 Mongo purge 测试：归档只读账号 archive_ro，清理账号 archive_rw
+version: 1
+out_dir: ../out
+state_dir: ../state
+log_dir: ../logs
+timezone: Asia/Shanghai
+log_level: info
+batch_rows: 2000
+
+throttle:
+  rows_per_sec: 50000
+  mb_per_sec: 64
+
+purge:
+  enabled: true
+  min_month_age: 2
+  max_verify_age: 168h
+  max_rows_per_run: 500000
+  batch_delete_rows: 500
+  batch_sleep_ms: 0
+  require_parquet_sha256: true
+  allow_force: true
+
+sources:
+  mongo:
+    type: mongodb
+    uri: mongodb://archive_ro:ro@127.0.0.1:27018/?authSource=admin
+    database: appdb
+    read_preference: primaryPreferred
+    max_time_ms: 30000
+    allow_full_scan: true
+    purge:
+      host: 127.0.0.1
+      port: 27018
+      user: archive_rw
+      password: rw
+      enabled: true
+
+tables:
+  - name: app_logs
+    source: mongo
+    collection: app_logs
+    partition:
+      by: month
+      time_column: created_at
+    cursor:
+      mode: keyset
+      key_columns: [_id]
+    schema:
+      mode: infer
+      infer_sample_rows: 5000
+      on_type_conflict: string
+      keep_unknown_fields: true
+    verify:
+      level: count_range

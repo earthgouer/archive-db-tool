@@ -1,0 +1,34 @@
+version: 1
+out_dir: ../out-perf2
+state_dir: ../state-perf2
+log_dir: ../logs-perf2
+timezone: Asia/Shanghai
+log_level: warn
+batch_rows: 5000
+row_group_max_bytes: 134217728
+
+throttle:
+  rows_per_sec: 500000
+  mb_per_sec: 512
+  adaptive: false
+
+sources:
+  main:
+    type: mysql
+    host: 127.0.0.1
+    port: 3307
+    user: reader
+    password: reader
+    database: appdb
+tables:
+  - name: orders_big
+    source: main
+    table: orders_big
+    partition:
+      by: month
+      time_column: created_at
+    cursor:
+      mode: keyset
+      key_columns: [id]
+    verify:
+      level: count_range

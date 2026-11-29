@@ -1,0 +1,36 @@
+# M7 compact 测试：小 row group 触发多分片
+version: 1
+out_dir: ../out-compact
+state_dir: ../state-compact
+log_dir: ../logs-compact
+timezone: Asia/Shanghai
+log_level: info
+batch_rows: 2000
+row_group_max_bytes: 524288
+
+throttle:
+  rows_per_sec: 50000
+  mb_per_sec: 64
+
+sources:
+  main:
+    type: mysql
+    host: 127.0.0.1
+    port: 3307
+    user: reader
+    password: reader
+    database: appdb
+    allow_full_scan: false
+
+tables:
+  - name: orders_big
+    source: main
+    table: orders_big
+    partition:
+      by: month
+      time_column: created_at
+    cursor:
+      mode: keyset
+      key_columns: [id]
+    verify:
+      level: count_range

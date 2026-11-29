@@ -1,0 +1,5 @@
+# 若不用内置 serve，可用系统 cron 兜底（二选一，不要同时启用）
+# 每月 1 日 01:10 归档上个月
+10 1 1 * * cd /opt/archive && ./archive export --month prev >> logs/cron.log 2>&1
+# 每天 02:00 校验上个月
+0 2 * * * cd /opt/archive && ./archive verify --month prev >> logs/cron.log 2>&1

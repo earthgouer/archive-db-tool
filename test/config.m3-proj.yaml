@@ -1,0 +1,39 @@
+# M3 Mongo 集成测试配置
+version: 1
+out_dir: ../out-proj
+state_dir: ../state-proj
+log_dir: ../logs-proj
+timezone: Asia/Shanghai
+log_level: info
+batch_rows: 2000
+
+throttle:
+  rows_per_sec: 50000
+  mb_per_sec: 64
+
+sources:
+  mongo:
+    type: mongodb
+    uri: mongodb://127.0.0.1:27018
+    database: appdb
+    read_preference: secondaryPreferred
+    max_time_ms: 30000
+    allow_full_scan: true
+
+tables:
+  - name: app_logs
+    source: mongo
+    collection: app_logs
+    partition:
+      by: month
+      time_column: created_at
+    cursor:
+      mode: keyset
+      key_columns: [_id]
+    schema:
+      mode: infer
+      infer_sample_rows: 5000
+      on_type_conflict: string
+      keep_unknown_fields: false
+    verify:
+      level: count_range

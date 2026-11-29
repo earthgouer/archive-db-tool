@@ -1,0 +1,28 @@
+version: 1
+out_dir: ../out
+state_dir: ../state
+log_dir: ../logs
+timezone: Asia/Shanghai
+log_level: info
+notify:
+  webhook: http://127.0.0.1:18080/hook
+  on_codes: [7]
+  timeout: 3s
+sources:
+  main:
+    type: mysql
+    host: 127.0.0.1
+    port: 3307
+    user: root
+    password: root
+    database: appdb
+tables:
+  - name: orders
+    source: main
+    table: orders
+    partition:
+      by: month
+      time_column: created_at
+    cursor:
+      mode: keyset
+      key_columns: [id]

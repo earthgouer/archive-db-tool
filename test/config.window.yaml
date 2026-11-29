@@ -1,0 +1,54 @@
+# M8：早于 N 个月 + 行数阈值
+version: 1
+out_dir: ../out-win
+state_dir: ../state-win
+log_dir: ../logs-win
+timezone: Asia/Shanghai
+run_window: "01:00-06:00"
+log_level: info
+batch_rows: 2000
+
+throttle:
+  rows_per_sec: 50000
+  mb_per_sec: 64
+
+scheduler:
+  enabled: true
+  timezone: Asia/Shanghai
+  misfire_policy: skip
+  catch_up_window: 7d
+  on_overlap: skip
+  max_concurrent_jobs: 1
+  job_timeout: 10m
+  jobs:
+    - name: daily-archive-3m
+      schedule: "0 2 * * *"
+      action: export
+      args:
+        before_months: 3
+        min_rows: 1000
+        table: [orders]
+
+sources:
+  main:
+    type: mysql
+    host: 127.0.0.1
+    port: 3307
+    user: reader
+    password: reader
+    database: appdb
+    allow_full_scan: false
+
+tables:
+  - name: orders
+    source: main
+    table: orders
+    partition:
+      by: month
+      time_column: created_at
+    cursor:
+      mode: keyset
+      key_columns: [id]
+    min_rows: 25000
+    verify:
+      level: count_range

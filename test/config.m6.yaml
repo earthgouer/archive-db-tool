@@ -1,0 +1,51 @@
+# M6 purge 测试配置：归档用只读账号 reader，清理用 root
+version: 1
+out_dir: ../out
+state_dir: ../state
+log_dir: ../logs
+timezone: Asia/Shanghai
+log_level: info
+batch_rows: 2000
+
+throttle:
+  rows_per_sec: 50000
+  mb_per_sec: 64
+
+purge:
+  enabled: true
+  min_month_age: 2
+  max_verify_age: 168h
+  max_rows_per_run: 500000
+  batch_delete_rows: 500
+  batch_sleep_ms: 0
+  require_parquet_sha256: true
+  allow_force: true
+
+sources:
+  main:
+    type: mysql
+    host: 127.0.0.1
+    port: 3307
+    user: reader
+    password: reader
+    database: appdb
+    allow_full_scan: false
+    purge:
+      host: 127.0.0.1
+      port: 3307
+      user: root
+      password: root
+      enabled: true
+
+tables:
+  - name: orders
+    source: main
+    table: orders
+    partition:
+      by: month
+      time_column: created_at
+    cursor:
+      mode: keyset
+      key_columns: [id]
+    verify:
+      level: count_range

@@ -1,0 +1,24 @@
+version: 1
+out_dir: ../out-compact
+state_dir: ../state-rebuild
+log_dir: ../logs-rebuild
+timezone: Asia/Shanghai
+log_level: info
+sources:
+  main:
+    type: mysql
+    host: 127.0.0.1
+    port: 3307
+    user: reader
+    password: reader
+    database: appdb
+tables:
+  - name: orders_big
+    source: main
+    table: orders_big
+    partition:
+      by: month
+      time_column: created_at
+    cursor:
+      mode: keyset
+      key_columns: [id]

@@ -1,0 +1,143 @@
+# DuckDB/Parquet 归档工具 — 配置示例
+# 语法要点：
+#   ${ENV:NAME}         环境变量必须存在，否则启动报错
+#   ${ENV:NAME:-默认值}  环境变量缺失时使用默认值
+# 未知字段会导致启动失败（拼错的键不会被静默忽略）。
+
+version: 1
+
+out_dir: ./out
+state_dir: ./state
+log_dir: ./logs
+timezone: Asia/Shanghai
+log_level: info
+
+batch_rows: 5000
+row_group_max_bytes: 134217728   # 128 MiB，单个 row group 上限
+
+run_window: "01:00-06:00"        # 归档允许运行的时间窗，空=不限
+
+notify:
+  webhook: ""                    # 非空时必须是 http(s) URL
+  on_codes: [2, 7, 8]
+  timeout: 5s
+
+throttle:
+  rows_per_sec: 8000             # 无从库时默认 3000
+  mb_per_sec: 8
+  adaptive: true                 # 从库延迟超阈值自动降速
+
+scheduler:
+  enabled: false
+  timezone: Asia/Shanghai
+  misfire_policy: run_once       # run_once | skip
+  catch_up_window: 7d
+  on_overlap: skip               # skip | queue
+  max_concurrent_jobs: 1
+  job_timeout: 6h
+  jobs:
+    - name: nightly-export
+      schedule: "10 1 * * *"
+      action: export             # export|verify|compact|views|manifest|purge
+      args:
+        month: prev
+
+    # 每天归档"早于 3 个月"的全部完整月份，单月少于 100 万行则跳过。
+    # 已 VERIFIED/PURGED 的月份会自动跳过，日跑只处理新增月份。
+    - name: daily-archive-3m
+      schedule: "0 2 * * *"
+      action: export
+      args:
+        before_months: 3
+        min_rows: 1000000
+        table: [orders]
+
+purge:
+  enabled: false
+  require_readonly_archive: true # true=归档账号必须只读、清理走独立账号；单账号部署设 false
+  min_month_age: 2               # 只允许清理 N 个月前的分区
+  max_verify_age: 168h
+  max_rows_per_run: 500000
+  batch_delete_rows: 500
+  batch_sleep_ms: 50
+  replica_lag_limit_sec: 30
+  replica_lag_check_every: 10
+  require_parquet_sha256: true
+  deep_verify: false
+  allow_force: true
+  keep_hours: "01:00-06:00"
+
+sources:
+  main:
+    type: mysql
+    host: 127.0.0.1
+    port: 3307
+    user: root
+    password: ${ENV:MYSQL_PASSWORD:-root}
+    database: appdb
+    params:
+      charset: utf8mb4
+    replicas: []
+    prefer_replica: false
+    max_replica_lag_sec: 60
+    allow_full_scan: false
+    purge:                       # nil/缺省 = 不允许清理该源
+      enabled: false             # 单账号部署：只写 enabled: true，host/port/user/password 留空即复用上面的归档账号
+      host: ""                   # 留空 = 用 sources.main.host
+      port: 0                    # 0 = 用 sources.main.port
+      user: ""                   # 留空 = 用 sources.main.user/password
+      password: ""
+
+  mongo:
+    type: mongodb
+    uri: mongodb://127.0.0.1:27018
+    database: appdb
+    read_preference: secondaryPreferred
+    read_concern: majority
+    max_time_ms: 30000
+    allow_full_scan: false
+
+tables:
+  - name: orders
+    source: main
+    table: orders
+    partition:
+      by: month
+      time_column: created_at
+    cursor:
+      mode: keyset
+      key_columns: [id]
+      shard_count: 1
+    verify:
+      level: count_range
+      checksum_sample_rows: 10000
+      fail_on_null_mismatch: true
+    columns:
+      include: []
+      exclude: []
+      all_optional: false
+      unsigned_as_string: true
+      zero_date_as_null: false  # true 时 0000-00-00 按 NULL 归档
+    where: ""
+    max_parallel_parts: 1
+    min_rows: 0                  # 单月低于该行数跳过归档；任务参数可覆盖
+
+  - name: app_logs
+    source: mongo
+    collection: app_logs
+    partition:
+      by: month
+      time_column: created_at
+    cursor:
+      mode: keyset
+      key_columns: [_id]
+      shard_count: 1
+    schema:
+      mode: infer
+      infer_sample_rows: 5000
+      on_type_conflict: string
+      keep_unknown_fields: true
+    verify:
+      level: count
+    where: ""
+    max_parallel_parts: 1

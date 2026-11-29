@@ -1,0 +1,18 @@
+# 集成测试环境：MySQL 3307 + Mongo 27018（M3 使用）
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: archive-mysql-test
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: appdb
+    ports:
+      - "3307:3306"
+    command:
+      - --character-set-server=utf8mb4
+
+  mongo:
+    image: mongo:7
+    container_name: archive-mongo-test
+    ports:
+      - "27018:27017"
