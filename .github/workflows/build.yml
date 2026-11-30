@@ -1,0 +1,35 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: 校验（gofmt + vet + test）
+        run: make verify
+
+      - name: 构建 amd64 / arm64
+        run: make linux-amd64 linux-arm64
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: archive-linux
+          path: |
+            dist/archive-linux-amd64
+            dist/archive-linux-arm64
+          if-no-files-found: error

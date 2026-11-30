@@ -236,8 +236,19 @@ bash scripts/fetch-duckdb.sh # 获取 DuckDB CLI（打包时自动调用）
 bash scripts/pack.sh         # 生成 dist/archive-<ver>-linux-amd64.tar.gz（内含 query/duckdb）
 ```
 
-DuckDB 不进 go.mod：交付包内的 `query/duckdb` 由 `scripts/fetch-duckdb.sh` 从清华 PyPI
-镜像取 `duckdb_cli` wheel 解出（DuckDB 2.x，MIT，约 78 MB，tar 后约 30 MB）。
+DuckDB 不进 go.mod：交付包内的 `query/duckdb` 由 `scripts/fetch-duckdb.sh` 取
+`duckdb_cli` wheel 解出（DuckDB 2.x，MIT，约 78 MB，tar 后约 30 MB）；脚本先试清华镜像，
+失败回退官方 PyPI，也可用 `DUCKDB_INDEX` 指定源。
+
+## CI 与发布
+
+- `.github/workflows/build.yml`：push 到 main / PR 时跑 `make verify`，构建 amd64 与 arm64 并上传产物。
+- `.github/workflows/release.yml`：推送 `v*` tag 时跑 `make verify` → `scripts/pack.sh`，
+  创建 GitHub Release，上传 `archive-<tag>-linux-amd64.tar.gz`（含 `query/duckdb`）与 `SHA256SUMS`。
+
+```bash
+git tag -a v0.1 -m "v0.1" && git push origin v0.1   # 触发发布
+```
 
 ## 测试与集成环境
 
